@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>圈圈爭奪戰</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-deep:#0a0d14;
+    --bg-panel:#121826;
+    --bg-panel-2:#182135;
+    --line:#242e45;
+    --text-light:#eef1f8;
+    --text-dim:#7d88a3;
+    --a:#4c6fff;   /* 2分 圈A 冷靜藍 */
+    --b:#2ec9a3;   /* 4分 圈B 沉穩綠 */
+    --c:#f2a93c;   /* 6分 圈C 警戒橘 */
+    --d:#ff4d6d;   /* 10分 圈D 危險紅 */
+    --gold:#ffd66b;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(ellipse 900px 500px at 50% -10%, #1a2338 0%, transparent 60%),
+      radial-gradient(ellipse 1200px 700px at 50% 110%, #141a2c 0%, transparent 60%),
+      var(--bg-deep);
+    color:var(--text-light);
+    font-family:'Noto Sans TC', sans-serif;
+    display:flex;
+    justify-content:center;
+    padding:28px 16px 60px;
+  }
+  .app{width:100%;max-width:720px;}
+
+  .eyebrow{
+    font-family:'JetBrains Mono', monospace;
+    font-size:12px;
+    letter-spacing:.18em;
+    color:var(--text-dim);
+    text-transform:uppercase;
+    text-align:center;
+    margin-bottom:4px;
+  }
+  h1{
+    font-family:'Rajdhani',sans-serif;
+    font-weight:700;
+    font-size:32px;
+    letter-spacing:.06em;
+    text-align:center;
+    margin:0 0 22px;
+    background:linear-gradient(90deg,#fff,#9fb0ff);
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+  }
+
+  /* ---- status bar ---- */
+  .status-bar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    background:var(--bg-panel);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:14px 20px;
+    margin-bottom:22px;
+  }
+  .round-info{font-family:'JetBrains Mono',monospace;}
+  .round-info .label{color:var(--text-dim);font-size:11px;letter-spacing:.14em;display:block;margin-bottom:2px;}
+  .round-info .value{font-size:20px;font-weight:700;letter-spacing:.05em;}
+  .timer-wrap{position:relative;width:60px;height:60px;flex-shrink:0;}
+  .timer-wrap svg{transform:rotate(-90deg);width:60px;height:60px;}
+  .timer-wrap circle{fill:none;stroke-width:5;}
+  .timer-track{stroke:#232c44;}
+  .timer-ring{stroke:var(--gold);stroke-linecap:round;transition:stroke-dashoffset 1s linear, stroke .3s;}
+  .timer-num{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-family:'JetBrains Mono',monospace;font-weight:700;font-size:20px;
+  }
+  .phase-tag{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;letter-spacing:.12em;
+    padding:5px 10px;border-radius:20px;
+    border:1px solid var(--line);
+    color:var(--text-dim);
+  }
+  .phase-tag.live{color:var(--gold);border-color:var(--gold);}
+
+  /* ---- circles / arena ---- */
+  .arena{
+    position:relative;
+    background:radial-gradient(ellipse at 50% 40%, #161d30 0%, #0d1220 75%);
+    border:1px solid var(--line);
+    border-radius:20px;
+    padding:34px 12px 18px;
+    margin-bottom:18px;
+    overflow:hidden;
+  }
+  .circles{
+    display:flex;
+    align-items:flex-end;
+    justify-content:center;
+    gap:14px;
+  }
+  .circle{
+    position:relative;
+    border-radius:50%;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:flex-start;
+    padding-top:14px;
+    cursor:pointer;
+    border:2.5px solid var(--ring-color);
+    background:radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--ring-color) 22%, transparent), #10162559);
+    transition:transform .18s ease, box-shadow .25s ease, border-color .25s;
+    flex-shrink:0;
+  }
+  .circle[data-c="A"]{--ring-color:var(--a); width:78px; height:78px;}
+  .circle[data-c="B"]{--ring-color:var(--b); width:94px; height:94px;}
+  .circle[data-c="C"]{--ring-color:var(--c); width:112px; height:112px;}
+  .circle[data-c="D"]{--ring-color:var(--d); width:132px; height:132px;}
+  .circle:hover{transform:translateY(-4px);}
+  .circle.selected{
+    box-shadow:0 0 0 4px color-mix(in srgb, var(--ring-color) 45%, transparent), 0 0 26px color-mix(in srgb, var(--ring-color) 60%, transparent);
+    transform:translateY(-6px);
+  }
+  .circle.locked{cursor:default;}
+  .circle .letter{
+    font-family:'Rajdhani',sans-serif;font-weight:700;font-size:20px;color:var(--text-light);
+  }
+  .circle .pts{
+    font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-dim);margin-top:-2px;
+  }
+  .circle .avatars{
+    display:flex;flex-wrap:wrap;justify-content:center;gap:3px;margin-top:6px;max-width:88%;
+  }
+  .circle .avatars span{
+    font-size:15px;line-height:1;
+    animation:drop .35s ease;
+  }
+  @keyframes drop{
+    from{transform:translateY(-14px) scale(.6);opacity:0;}
+    to{transform:translateY(0) scale(1);opacity:1;}
+  }
+  .circle.outcome-solo{box-shadow:0 0 0 4px color-mix(in srgb, var(--gold) 55%, transparent), 0 0 32px color-mix(in srgb, var(--gold) 70%, transparent);}
+  .circle.outcome-split{box-shadow:0 0 0 4px color-mix(in srgb, var(--ring-color) 55%, transparent);}
+  .circle.outcome-bust{filter:grayscale(.7) brightness(.6);}
+  .circle.outcome-bust::after{
+    content:"0分";
+    position:absolute;bottom:-22px;left:50%;transform:translateX(-50%);
+    font-family:'JetBrains Mono',monospace;font-size:11px;color:#ff6b81;
+  }
+  .circle.outcome-bust.penalty::after{
+    content:"−4分";
+    color:#ff2f4f;
+    font-weight:700;
+  }
+  .circle.outcome-bust.penalty{
+    filter:none;
+    box-shadow:0 0 0 4px rgba(255,45,79,.35), 0 0 26px rgba(255,45,79,.45);
+    background:radial-gradient(circle at 50% 30%, rgba(255,45,79,.28), #10162559);
+  }
+  .circle.outcome-solo::after{
+    content:"獨得！";
+    position:absolute;bottom:-22px;left:50%;transform:translateX(-50%);
+    font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--gold);white-space:nowrap;
+  }
+  .circle.outcome-split::after{
+    content:"平分";
+    position:absolute;bottom:-22px;left:50%;transform:translateX(-50%);
+    font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-dim);
+  }
+  .arena-footer{
+    display:flex;justify-content:center;margin-top:30px;
+  }
+  .hint{
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;color:var(--text-dim);text-align:center;letter-spacing:.03em;
+  }
+
+  .next-btn{
+    display:block;margin:0 auto 22px;
+    background:linear-gradient(135deg,var(--gold),#ff9f4c);
+    color:#20140a;border:none;border-radius:12px;
+    font-family:'Rajdhani',sans-serif;font-weight:700;font-size:16px;letter-spacing:.04em;
+    padding:12px 30px;cursor:pointer;
+  }
+  .next-btn:active{transform:translateY(1px);}
+
+  /* ---- scoreboard ---- */
+  .scoreboard{
+    background:var(--bg-panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;
+  }
+  .scoreboard h3{
+    font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;color:var(--text-dim);
+    margin:2px 0 10px;text-transform:uppercase;
+  }
+  .row{
+    display:flex;align-items:center;gap:10px;
+    padding:8px 6px;border-radius:10px;
+    border-bottom:1px solid var(--line);
+  }
+  .row:last-child{border-bottom:none;}
+  .row.me{background:var(--bg-panel-2);border:1px solid #3a4a72;}
+  .row .rank{font-family:'JetBrains Mono',monospace;color:var(--text-dim);width:20px;font-size:13px;}
+  .row .emoji{font-size:18px;width:24px;text-align:center;}
+  .row .name{flex:1;font-size:14px;font-weight:500;}
+  .row .name .tag{font-size:10px;color:var(--gold);margin-left:5px;font-family:'JetBrains Mono',monospace;}
+  .row .delta{font-family:'JetBrains Mono',monospace;font-size:12px;width:38px;text-align:right;color:var(--text-dim);}
+  .row .delta.pos{color:#5ee6b0;}
+  .row .total{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:16px;width:44px;text-align:right;}
+
+  /* ---- overlay ---- */
+  .overlay{
+    position:fixed;inset:0;background:rgba(6,8,14,.86);
+    display:flex;align-items:center;justify-content:center;padding:20px;z-index:10;
+  }
+  .final-card{
+    background:var(--bg-panel);border:1px solid var(--line);border-radius:20px;
+    padding:30px 26px;max-width:420px;width:100%;text-align:center;
+  }
+  .final-card h2{
+    font-family:'Rajdhani',sans-serif;font-size:28px;margin:0 0 18px;
+    background:linear-gradient(90deg,var(--gold),#ff9f4c);-webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .final-row{
+    display:flex;align-items:center;gap:10px;padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;
+  }
+  .final-row:last-child{border-bottom:none;}
+  .final-row .medal{width:26px;font-size:18px;text-align:center;}
+  .final-row .fname{flex:1;font-size:14px;}
+  .final-row .ftotal{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:16px;}
+  #restartBtn, #startBtn{
+    margin-top:20px;background:linear-gradient(135deg,#4c6fff,#7d5bff);
+    color:#fff;border:none;border-radius:12px;padding:12px 26px;
+    font-family:'Rajdhani',sans-serif;font-weight:700;font-size:16px;cursor:pointer;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="eyebrow">SURVIVAL PAYOUT GAME · 8 PLAYERS · 5 ROUNDS</div>
+  <h1>🎯 圈圈爭奪戰</h1>
+
+  <div class="status-bar">
+    <div class="round-info">
+      <span class="label">ROUND</span>
+      <span class="value"><span id="roundNum">1</span> / 5</span>
+    </div>
+    <div class="timer-wrap">
+      <svg viewBox="0 0 60 60">
+        <circle class="timer-track" cx="30" cy="30" r="26"></circle>
+        <circle class="timer-ring" id="timerRing" cx="30" cy="30" r="26" stroke-dasharray="163.36" stroke-dashoffset="0"></circle>
+      </svg>
+      <div class="timer-num" id="timerNum">5</div>
+    </div>
+    <div class="phase-tag live" id="phaseTag">選擇中</div>
+  </div>
+
+  <div class="arena">
+    <div class="circles" id="circles"></div>
+    <div class="arena-footer"><div class="hint" id="hint">點一個圈圈，倒數結束就公開結果</div></div>
+  </div>
+
+  <button class="next-btn" id="nextBtn" style="display:none;">下一回合 ▶</button>
+
+  <div class="scoreboard">
+    <h3>即時排行</h3>
+    <div id="scoreList"></div>
+  </div>
+</div>
+
+<div class="overlay" id="startOverlay" style="display:flex;">
+  <div class="final-card">
+    <h2>🎯 準備好了嗎？</h2>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.7;margin:0 0 20px;">
+      共 8 人、5 回合。每回合 5 秒倒數選圈：<br>
+      1 人獨得整筆分數、2 人平分、3 人以上該圈 0 分。<br>
+      <span style="color:#ff6b81;">D 圈（12分）若爆滿沒得分，還會倒扣 4 分！</span><br>
+      按下開始後，倒數才會啟動。
+    </p>
+    <button id="startBtn">開始遊戲 ▶</button>
+  </div>
+</div>
+
+<div class="overlay" id="finalOverlay" style="display:none;">
+  <div class="final-card">
+    <h2>🏆 最終結算</h2>
+    <div id="finalList"></div>
+    <button id="restartBtn">再玩一次</button>
+  </div>
+</div>
+
+<script>
+const POINTS = { A:4, B:6, C:8, D:12 };
+const D_BUST_PENALTY = -4;
+const CIRCLE_ORDER = ['A','B','C','D'];
+const NPC_NAMES = ["阿明","小華","阿強","小芳","阿德","小玲","阿財"];
+const EMOJIS = ["🧑","👩","🧔","👦","👧","👴","👵"];
+const TOTAL_ROUNDS = 5;
+const SELECT_SECONDS = 5;
+
+let players = [];
+let round = 1;
+let weights = { ...POINTS };
+let selections = {};
+let timerId = null;
+let remaining = SELECT_SECONDS;
+let phase = 'select'; // 'select' | 'reveal' | 'done'
+let playerLocked = false;
+
+const circlesEl = document.getElementById('circles');
+const roundNumEl = document.getElementById('roundNum');
+const timerNumEl = document.getElementById('timerNum');
+const timerRing = document.getElementById('timerRing');
+const phaseTag = document.getElementById('phaseTag');
+const hintEl = document.getElementById('hint');
+const nextBtn = document.getElementById('nextBtn');
+const scoreListEl = document.getElementById('scoreList');
+const finalOverlay = document.getElementById('finalOverlay');
+const finalListEl = document.getElementById('finalList');
+const restartBtn = document.getElementById('restartBtn');
+const startOverlay = document.getElementById('startOverlay');
+const startBtn = document.getElementById('startBtn');
+
+const RING_CIRC = 2 * Math.PI * 26;
+
+function initPlayers(){
+  players = [];
+  players.push({ id:'you', name:'你', isPlayer:true, emoji:'😎', total:0 });
+  NPC_NAMES.forEach((n,i)=>{
+    players.push({
+      id:'npc'+i, name:n, isPlayer:false, emoji:EMOJIS[i%EMOJIS.length], total:0,
+      learnFactor: 0.25 + Math.random()*0.75 // 0.25(健忘/貪心) ~ 1.0(很會學乖躲避)
+    });
+  });
+}
+
+function weightedPick(w){
+  const entries = Object.entries(w);
+  const sum = entries.reduce((s,[,v])=>s+v,0);
+  let r = Math.random()*sum;
+  for(const [k,v] of entries){
+    if(r < v) return k;
+    r -= v;
+  }
+  return entries[entries.length-1][0];
+}
+
+function decideNpcChoices(){
+  players.forEach(p=>{
+    if(p.isPlayer) return;
+    const personalWeights = {};
+    CIRCLE_ORDER.forEach(c=>{
+      const historyMult = weights[c] / POINTS[c];               // 全體記憶算出的調整倍率
+      const personalMult = 1 + p.learnFactor * (historyMult - 1); // 依個人學習強度內插
+      const noise = 0.7 + Math.random()*0.6;
+      personalWeights[c] = POINTS[c] * personalMult * noise;
+    });
+    selections[p.id] = weightedPick(personalWeights);
+  });
+}
+
+function renderCircles(revealMode){
+  circlesEl.innerHTML = '';
+  CIRCLE_ORDER.forEach(c=>{
+    const div = document.createElement('div');
+    div.className = 'circle';
+    div.dataset.c = c;
+    if(selections['you'] === c) div.classList.add('selected');
+    if(phase !== 'select') div.classList.add('locked');
+
+    const letter = document.createElement('div');
+    letter.className = 'letter';
+    letter.textContent = c;
+    const pts = document.createElement('div');
+    pts.className = 'pts';
+    pts.textContent = POINTS[c] + '分';
+    div.appendChild(letter);
+    div.appendChild(pts);
+
+    if(revealMode){
+      const avWrap = document.createElement('div');
+      avWrap.className = 'avatars';
+      players.forEach(p=>{
+        if(selections[p.id] === c){
+          const s = document.createElement('span');
+          s.textContent = p.emoji;
+          s.title = p.name;
+          avWrap.appendChild(s);
+        }
+      });
+      div.appendChild(avWrap);
+    }
+
+    div.addEventListener('click', ()=> onCircleClick(c));
+    circlesEl.appendChild(div);
+  });
+}
+
+function onCircleClick(c){
+  if(phase !== 'select') return;
+  selections['you'] = c;
+  playerLocked = true;
+  renderCircles(false);
+  hintEl.textContent = `你選了 ${c} 圈（${POINTS[c]}分）— 還可以改選，直到倒數結束`;
+}
+
+function updateTimerVisual(){
+  timerNumEl.textContent = remaining;
+  const frac = remaining / SELECT_SECONDS;
+  timerRing.style.strokeDasharray = RING_CIRC;
+  timerRing.style.strokeDashoffset = RING_CIRC * (1 - frac);
+  timerRing.style.stroke = remaining <= 1 ? '#ff4d6d' : '#ffd66b';
+}
+
+function startRound(){
+  phase = 'select';
+  selections = {};
+  playerLocked = false;
+  remaining = SELECT_SECONDS;
+  roundNumEl.textContent = round;
+  phaseTag.textContent = '選擇中';
+  phaseTag.classList.add('live');
+  nextBtn.style.display = 'none';
+  hintEl.textContent = '點一個圈圈，倒數結束就公開結果';
+
+  decideNpcChoices();
+  renderCircles(false);
+  updateTimerVisual();
+  renderScoreboard(null);
+
+  clearInterval(timerId);
+  timerId = setInterval(()=>{
+    remaining--;
+    if(remaining <= 0){
+      clearInterval(timerId);
+      remaining = 0;
+      updateTimerVisual();
+      finalizeAndReveal();
+    } else {
+      updateTimerVisual();
+    }
+  }, 1000);
+}
+
+function finalizeAndReveal(){
+  if(!selections['you']){
+    selections['you'] = CIRCLE_ORDER[Math.floor(Math.random()*4)];
+    hintEl.textContent = `時間到！系統幫你隨機選了 ${selections['you']} 圈`;
+  }
+  phase = 'reveal';
+  phaseTag.textContent = '公開結果';
+  phaseTag.classList.remove('live');
+  reveal();
+}
+
+function reveal(){
+  renderCircles(true);
+
+  const counts = { A:0, B:0, C:0, D:0 };
+  Object.values(selections).forEach(c=> counts[c]++);
+
+  const deltas = {};
+  players.forEach(p=>{
+    const c = selections[p.id];
+    const cnt = counts[c];
+    let gained = 0;
+    if(cnt === 1) gained = POINTS[c];
+    else if(cnt === 2) gained = POINTS[c] / 2;
+    else gained = (c === 'D') ? D_BUST_PENALTY : 0;
+    deltas[p.id] = gained;
+    p.total += gained;
+  });
+
+  // paint outcome state on circles
+  document.querySelectorAll('.circle').forEach(div=>{
+    const c = div.dataset.c;
+    const cnt = counts[c];
+    if(cnt === 1) div.classList.add('outcome-solo');
+    else if(cnt === 2) div.classList.add('outcome-split');
+    else if(cnt >= 3){
+      div.classList.add('outcome-bust');
+      if(c === 'D') div.classList.add('penalty');
+    }
+  });
+
+  // update weights for next round based on this round's crowding
+  const newWeights = {};
+  CIRCLE_ORDER.forEach(c=>{
+    let w = POINTS[c];
+    if(counts[c] >= 3) w *= (c === 'D' ? 0.2 : 0.35);
+    else if(counts[c] === 1) w *= 1.6;
+    newWeights[c] = w;
+  });
+  weights = newWeights;
+
+  const summary = CIRCLE_ORDER.map(c=>{
+    const cnt = counts[c];
+    let tag;
+    if(cnt >= 3) tag = (c === 'D') ? '爆滿→倒扣4分' : '爆滿→0分';
+    else if(cnt === 2) tag = '平分';
+    else if(cnt === 1) tag = '獨得！';
+    else tag = '沒人選';
+    return `${c}(${cnt}人·${tag})`;
+  }).join('　');
+  hintEl.textContent = summary;
+
+  renderScoreboard(deltas);
+
+  if(round >= TOTAL_ROUNDS){
+    nextBtn.textContent = '查看最終結算 🏆';
+  } else {
+    nextBtn.textContent = '下一回合 ▶';
+  }
+  nextBtn.style.display = 'block';
+}
+
+function renderScoreboard(deltas){
+  const sorted = [...players].sort((a,b)=> b.total - a.total);
+  scoreListEl.innerHTML = '';
+  sorted.forEach((p, idx)=>{
+    const row = document.createElement('div');
+    row.className = 'row' + (p.isPlayer ? ' me' : '');
+    const d = deltas ? deltas[p.id] : null;
+    row.innerHTML = `
+      <div class="rank">${idx+1}</div>
+      <div class="emoji">${p.emoji}</div>
+      <div class="name">${p.name}${p.isPlayer ? '<span class="tag">YOU</span>' : ''}</div>
+      <div class="delta ${d ? (d>0?'pos':'') : ''}">${d===null||d===undefined ? '' : (d>0? '+'+d : d)}</div>
+      <div class="total">${p.total}</div>
+    `;
+    scoreListEl.appendChild(row);
+  });
+}
+
+function nextRound(){
+  if(round >= TOTAL_ROUNDS){
+    showFinal();
+    return;
+  }
+  round++;
+  startRound();
+}
+
+function showFinal(){
+  phase = 'done';
+  const sorted = [...players].sort((a,b)=> b.total - a.total);
+  finalListEl.innerHTML = '';
+  const medals = ['🥇','🥈','🥉'];
+  sorted.forEach((p, idx)=>{
+    const row = document.createElement('div');
+    row.className = 'final-row';
+    row.innerHTML = `
+      <div class="medal">${medals[idx] || (idx+1)}</div>
+      <div class="fname">${p.emoji} ${p.name}${p.isPlayer ? ' (你)' : ''}</div>
+      <div class="ftotal">${p.total}</div>
+    `;
+    finalListEl.appendChild(row);
+  });
+  finalOverlay.style.display = 'flex';
+}
+
+function restartGame(){
+  finalOverlay.style.display = 'none';
+  round = 1;
+  weights = { ...POINTS };
+  initPlayers();
+  startRound();
+}
+
+function renderIdleState(){
+  phase = 'idle';
+  roundNumEl.textContent = round;
+  phaseTag.textContent = '尚未開始';
+  phaseTag.classList.remove('live');
+  hintEl.textContent = '按下方「開始遊戲」按鈕，倒數才會啟動';
+  renderCircles(false);
+  renderScoreboard(null);
+}
+
+nextBtn.addEventListener('click', nextRound);
+restartBtn.addEventListener('click', restartGame);
+startBtn.addEventListener('click', ()=>{
+  startOverlay.style.display = 'none';
+  startRound();
+});
+
+initPlayers();
+renderIdleState();
+</script>
+</body>
+</html>
